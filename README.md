@@ -26,6 +26,6 @@ Deploy to Netlify:
 Or deploy with Netlify CLI:
 
 ```bash
-github install netlify-cli
+npm install -g netlify-cli
 netlify deploy --prod --dir=.
 ```
