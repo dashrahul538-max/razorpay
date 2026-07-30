@@ -1,0 +1,179 @@
+<!-- Simple Refund Page
+     - Client-side only demo (no Razorpay keys or APIs)
+     - Submits a refund record to localStorage and navigates to refund-history.html
+     Replace with your production integration from your Razorpay dashboard.
+-->
+
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Dashboard — Refund</title>
+    <style>
+      :root{--bg:#f4f6f8;--card:#fff;--muted:#6b7280;--accent:#2563eb}
+      *{box-sizing:border-box}
+      body{margin:0;font-family:Inter,ui-sans-serif,system-ui,Segoe UI,Roboto,Arial;background:var(--bg);color:#111}
+      .app{display:flex;min-height:100vh}
+      .sidebar{width:220px;background:#0f1724;color:#fff;padding:20px}
+      .sidebar h2{font-size:18px;margin:0 0 16px}
+      .nav a{display:block;color:rgba(255,255,255,.9);padding:8px 0;text-decoration:none}
+      .main{flex:1;padding:20px}
+      .header{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
+      .card{background:var(--card);border-radius:8px;padding:18px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+      .grid{display:grid;grid-template-columns:1fr 340px;gap:18px}
+      label{display:block;margin:8px 0 6px;font-size:13px;color:var(--muted)}
+      input,select,textarea{width:100%;padding:10px;border:1px solid #e6e9ee;border-radius:6px;background:#fff}
+      textarea{min-height:100px;resize:vertical}
+      button{background:var(--accent);color:#fff;border:none;padding:10px 14px;border-radius:6px;cursor:pointer}
+      .muted{color:var(--muted);font-size:13px}
+      .actions{display:flex;gap:8px;margin-top:12px}
+      .secondary{background:#e6eefc;color:var(--accent)}
+      .crumbs{font-size:13px;color:var(--muted)}
+      .status-badge{display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600}
+      .status-badge.pending{background:#fef3c7;color:#92400e}
+      .status-badge.processed{background:#dcfce7;color:#166534}
+      .status-badge.failed{background:#fee2e2;color:#991b1b}
+      .toast{position:fixed;bottom:20px;right:20px;background:rgba(15,23,36,.96);color:#fff;padding:14px 18px;border-radius:12px;box-shadow:0 12px 30px rgba(15,23,36,.24);z-index:1000;opacity:0;transform:translateY(10px);transition:opacity .2s ease,transform .2s ease}
+      .toast.show{opacity:1;transform:translateY(0)}
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <aside class="sidebar">
+        <h2>Dashboard</h2>
+        <div class="nav">
+          <a href="#">Payments</a>
+          <a href="refund.html">Refund</a>
+          <a href="refund-history.html">Refund History</a>
+        </div>
+      </aside>
+
+      <main class="main">
+        <div class="header">
+          <div>
+            <div class="crumbs">Home / Payments / Refund</div>
+            <h1 style="margin:6px 0">Create Refund</h1>
+          </div>
+        </div>
+
+        <div class="grid">
+          <section class="card">
+            <form id="refundForm">
+              <label for="paymentId">Payment ID</label>
+              <input id="paymentId" name="paymentId" placeholder="pay_XXXXXXXXXXXX" required />
+
+              <label for="amount">Refund Amount (in paise)</label>
+              <input id="amount" name="amount" type="number" placeholder="10000" min="1" required />
+
+              <label for="reason">Refund Reason</label>
+              <textarea id="reason" name="reason" placeholder="Customer requested refund due to duplicate order or product issues" required></textarea>
+
+              <div class="actions">
+                <button type="submit">Issue Refund</button>
+                <button type="button" id="viewHistory" class="secondary">View History</button>
+              </div>
+              <p class="muted" style="margin-top:12px">This demo simulates a refund workflow with status tracking and formatted amounts.</p>
+            </form>
+          </section>
+
+          <aside class="card">
+            <h3 style="margin-top:0">Quick Info</h3>
+            <p class="muted">Fill Payment ID and amount, then click Create Refund to add a record to local history.</p>
+          </aside>
+        </div>
+      </main>
+    </div>
+
+    <script>
+      const locale = 'en-IN';
+      const currency = 'INR';
+
+      function loadHistory(){
+        try{ return JSON.parse(localStorage.getItem('refundHistory')||'[]') }catch(e){return[]}
+      }
+      function saveHistory(list){ localStorage.setItem('refundHistory', JSON.stringify(list)) }
+
+      function formatAmount(amount){
+        return new Intl.NumberFormat(locale, {
+          style: 'currency',
+          currency,
+          minimumFractionDigits: 2
+        }).format(amount / 100);
+      }
+
+      function showToast(message){
+        let toast = document.getElementById('toast');
+        if(!toast){
+          toast = document.createElement('div');
+          toast.id = 'toast';
+          toast.className = 'toast';
+          document.body.appendChild(toast);
+        }
+        toast.textContent = message;
+        toast.classList.add('show');
+        window.setTimeout(()=> toast.classList.remove('show'), 2800);
+      }
+
+      function simulateApiRefund(payload){
+        return new Promise((resolve) => {
+          window.setTimeout(() => resolve({ success: true, refundId: 'rf_' + Math.floor(1000000000 + Math.random() * 9000000000) }), 700);
+        });
+      }
+
+      document.getElementById('refundForm').addEventListener('submit', async function(e){
+        e.preventDefault();
+
+        const paymentId = document.getElementById('paymentId').value.trim();
+        const amount = parseInt(document.getElementById('amount').value, 10);
+        const reason = document.getElementById('reason').value.trim();
+        const paymentIdPattern = /^pay_[A-Za-z0-9]{10,}$/;
+
+        if(!paymentIdPattern.test(paymentId)){
+          return showToast('Enter a valid Razorpay payment ID, e.g. pay_ABC123xyz');
+        }
+        if(!amount || isNaN(amount) || amount < 1){
+          return showToast('Refund amount must be a positive number.');
+        }
+        if(!reason){
+          return showToast('Please provide a refund reason.');
+        }
+
+        const payload = {
+          paymentId,
+          amount,
+          reason,
+          currency,
+          requestedAt: new Date().toISOString()
+        };
+
+        showToast('Processing refund request...');
+        const result = await simulateApiRefund(payload);
+
+        if(result.success){
+          const entry = {
+            id: result.refundId,
+            paymentId,
+            amount,
+            reason,
+            currency,
+            status: 'pending',
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString()
+          };
+          const list = loadHistory();
+          list.unshift(entry);
+          saveHistory(list);
+          showToast('Refund request created successfully');
+          window.setTimeout(() => {
+            window.location.href = 'refund-history.html';
+          }, 600);
+        } else {
+          showToast('Unable to create refund. Try again later.');
+        }
+      });
+
+      document.getElementById('viewHistory').addEventListener('click', function(){ window.location.href = 'refund-history.html'; });
+    </script>
+  </body>
+</html>
