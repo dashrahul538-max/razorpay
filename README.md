@@ -21,7 +21,7 @@ Deploy to Netlify:
 1. Push this repository to GitHub.
 2. In Netlify, create a new site from Git.
 3. Select this repo and the `main` branch.
-4. Set the publish directory to `/`.
+4. Netlify uses the build command and publish directory from `netlify.toml`.
 
 Or deploy with Netlify CLI:
 
